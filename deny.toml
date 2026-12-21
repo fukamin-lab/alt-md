@@ -1,0 +1,37 @@
+# cargo-deny configuration for Alt-md.
+#
+# License policy (design section 8-4): dependencies are MIT, or
+# MIT OR Apache-2.0 where we elect the MIT option. The approved
+# exception that opened the door to Apache-2.0 is rmcp — the official
+# MCP Rust SDK (Apache-2.0). Note, verified against Cargo.lock on
+# 2026-12-21: the egui/winit stack also contains Apache-2.0-only
+# crates (winit, glutin, ab_glyph, ...), so Apache-2.0 cannot be
+# restricted to the rmcp chain in practice; it is allowed, and every
+# other non-MIT-family license that appears is listed individually
+# below so each one stays visible. Dual/triple expressions that offer
+# an MIT or Apache-2.0 option (e.g. "Apache-2.0 OR GPL-2.0-only" in
+# self_cell, "... OR LGPL-2.1-or-later" in r-efi) are satisfied by
+# electing the MIT/Apache-2.0 side — GPL/LGPL are NOT allowed.
+#
+# Run with: cargo deny check licenses
+
+[licenses]
+allow = [
+    "MIT",
+    "Apache-2.0", # rmcp (approved exception) + Apache-2.0-only crates in the egui/winit stack
+    "Zlib", # transitive glue (foldhash, slotmap, ...) and OR-option in several crates
+    "Unlicense", # OR-option (memchr, jiff, ...) — MIT side elected where offered
+    "BSD-2-Clause", # arrayref; OR-option in zerocopy
+    "BSD-3-Clause", # tiny-skia etc.; OR-option in moxcms/num_enum/pxfm
+    "0BSD", # OR-option in adler2
+    "ISC", # libloading
+    "BSL-1.0", # clipboard-win, error-code (Windows clipboard glue)
+    "Unicode-3.0", # ICU data crates and unicode data tables (transitive)
+    "OFL-1.1", # epaint_default_fonts (egui bundled default fonts)
+    "Ubuntu-font-1.0", # epaint_default_fonts (egui bundled default fonts)
+]
+# Fail loudly on anything not listed above.
+confidence-threshold = 0.8
+
+[licenses.private]
+ignore = true
