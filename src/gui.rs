@@ -45,10 +45,24 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
     // the window, even though the rendered frames themselves were
     // provably stable (frame-by-frame capture diff was ~0). The glow
     // path was verified flicker-free on the real machine on 2026-12-22.
+    // Window icon, set explicitly at runtime. The same artwork is embedded
+    // in the exe as a Win32 resource (build.rs), which covers Explorer and
+    // shortcuts, but the title-bar icon comes from the window icon, so set
+    // it here too and keep all three surfaces in sync. The pixel data is a
+    // raw 256x256 RGBA dump of assets/icon.png (assets/icon-256.rgba),
+    // committed so no image-decoder dependency is needed at runtime.
+    const ICON_RGBA: &[u8] = include_bytes!("../assets/icon-256.rgba");
+    assert_eq!(ICON_RGBA.len(), 256 * 256 * 4);
+    let icon = egui::IconData {
+        rgba: ICON_RGBA.to_vec(),
+        width: 256,
+        height: 256,
+    };
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([920.0, 720.0])
-            .with_title("Alt-md"),
+            .with_title("Alt-md")
+            .with_icon(icon),
         renderer: eframe::Renderer::Glow,
         ..Default::default()
     };
