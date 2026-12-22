@@ -105,8 +105,66 @@ impl Document {
         &self.content
     }
 
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    pub fn bom(&self) -> bool {
+        self.bom
+    }
+
     pub fn newline(&self) -> Newline {
         self.newline
+    }
+
+    /// Overwrite the file with the caller's full text (the GUI's save).
+    /// Same safety rules as every other write: the external-modification
+    /// check runs first, then the atomic temp-file + rename replace,
+    /// with BOM and newline style preserved.
+    pub fn overwrite(&mut self, new_content: String) -> Result<(), String> {
+        self.save(new_content)
+    }
+
+    /// Write `content` to a path that this process has not loaded
+    /// (the GUI's "save as"), atomically (temp file + rename), and
+    /// return a `Document` bound to it for later checked overwrites.
+    /// An existing file at `path` is replaced; the native save dialog
+    /// has already asked the user about that.
+    pub fn write_new(
+        path: &Path,
+        content: &str,
+        bom: bool,
+        newline: Newline,
+    ) -> Result<Self, String> {
+        let mut doc = Self {
+            path: path.to_path_buf(),
+            content: String::new(),
+            bom,
+            newline,
+            disk_hash: 0,
+        };
+        let bytes = doc.full_bytes(content);
+        let dir = path.parent().unwrap_or_else(|| Path::new("."));
+        let file_name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "document.md".to_string());
+        let tmp_path = dir.join(format!(".{file_name}.tmp-{}", std::process::id()));
+        std::fs::write(&tmp_path, &bytes)
+            .map_err(|e| format!("failed to write temp file {}: {e}", tmp_path.display()))?;
+        if let Ok(meta) = std::fs::metadata(path) {
+            let _ = std::fs::set_permissions(&tmp_path, meta.permissions());
+        }
+        std::fs::rename(&tmp_path, path).map_err(|e| {
+            format!(
+                "failed to rename {} over {}: {e}",
+                tmp_path.display(),
+                path.display()
+            )
+        })?;
+        doc.disk_hash = hash_bytes(&bytes);
+        doc.content = content.to_string();
+        Ok(doc)
     }
 
     /// Normalize a caller-supplied fragment to the file's newline style.
@@ -460,6 +518,38 @@ mod tests {
         let html = doc.render_html();
         assert!(html.contains("<h1>Hi</h1>"), "html: {html}");
         assert!(html.contains("<table>"), "html: {html}");
+    }
+
+    #[test]
+    fn overwrite_and_write_new_roundtrip() {
+        // overwrite(): full-text save through the checked path.
+        let path = fixture("overwrite.md", SAMPLE.as_bytes());
+        let mut doc = Document::load(&path).unwrap();
+        doc.overwrite("# Replaced\n\nNew body.\n".to_string()).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "# Replaced\n\nNew body.\n"
+        );
+        // A second overwrite must succeed (the hash moved with the save).
+        doc.overwrite("# Again\n".to_string()).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "# Again\n");
+
+        // write_new(): creates a file and returns a bound document whose
+        // later overwrite() passes the conflict check.
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("test-tmp");
+        let new_path = dir.join(format!("{}-write-new.md", std::process::id()));
+        let _ = std::fs::remove_file(&new_path);
+        let mut doc2 =
+            Document::write_new(&new_path, "# Fresh\r\n\r\nBody.\r\n", true, Newline::CrLf)
+                .unwrap();
+        let raw = std::fs::read(&new_path).unwrap();
+        assert_eq!(&raw[..3], b"\xef\xbb\xbf", "BOM must be written");
+        doc2.overwrite("# Fresh\r\n\r\nEdited.\r\n".to_string())
+            .unwrap();
+        assert!(std::fs::read_to_string(&new_path)
+            .unwrap()
+            .contains("Edited."));
+        let _ = std::fs::remove_file(&new_path);
     }
 
     #[test]

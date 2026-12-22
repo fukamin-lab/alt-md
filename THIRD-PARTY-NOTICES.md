@@ -38,6 +38,7 @@ licenses`（設定は `deny.toml`）で機械検査します。下記の完全�
 | serde / serde_json | 1.0.230 / 1.0.157 | MIT OR Apache-2.0（MIT選択） | シリアライズ / JSON |
 | schemars | 1.2.3 | MIT | MCP ツール引数の JSON Schema 生成 |
 | anyhow | 1.0.105 | MIT OR Apache-2.0（MIT選択） | エラー処理 |
+| rfd | 0.15.4 | MIT | ファイルダイアログ（開く／名前を付けて保存） |
 | winreg | 0.55.0 | MIT | ファイル関連付け登録（HKCU、Windows ターゲットのみ） |
 
 ## 特記事項

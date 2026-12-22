@@ -21,6 +21,7 @@ serde = { version = "1", features = ["derive"] } # MIT OR Apache-2.0 (MIT option
 serde_json = "1"        # MIT OR Apache-2.0 (MIT option elected)
 schemars = "1"          # MIT; JSON Schema for MCP tool parameters
 anyhow = "1"            # MIT OR Apache-2.0 (MIT option elected)
+rfd = "0.15"            # MIT; native file dialog for Save As
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"         # MIT; HKCU file-association registration (src/assoc.rs)
