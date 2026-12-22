@@ -64,6 +64,9 @@ struct SpikeApp {
 
 impl SpikeApp {
     fn new(cc: &eframe::CreationContext<'_>, source: String) -> Self {
+        // Default to a light color scheme (white background, black text).
+        // egui's default is dark, which made Markdown text hard to read.
+        cc.egui_ctx.set_visuals(egui::Visuals::light());
         let font_status = install_japanese_font(&cc.egui_ctx);
         eprintln!("[alt-md] font: {font_status}");
         let blocks = parse_blocks(&source);
@@ -100,6 +103,21 @@ impl SpikeApp {
     }
 }
 
+/// The one scroll area configuration used by this app.
+///
+/// Flicker fix: with the default `auto_shrink` and on-demand scrollbar,
+/// content whose height sits near the viewport height oscillates between
+/// two layouts (scrollbar shown -> width shrinks -> wrapping changes ->
+/// height changes -> scrollbar hidden -> ...). Every pointer move then
+/// repaints an alternating layout, which looks like violent flickering
+/// on hover. Reserving the scrollbar space permanently and never
+/// shrinking removes the second layout, so the oscillation cannot start.
+fn scroll_area() -> egui::ScrollArea {
+    egui::ScrollArea::vertical()
+        .auto_shrink([false, false])
+        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible)
+}
+
 fn edit_id(idx: usize) -> egui::Id {
     egui::Id::new(("alt-md-block-edit", idx))
 }
@@ -130,7 +148,7 @@ impl eframe::App for SpikeApp {
         ui.separator();
 
         if self.source_mode {
-            egui::ScrollArea::vertical().show(ui, |ui| {
+            scroll_area().show(ui, |ui| {
                 ui.add(
                     egui::TextEdit::multiline(&mut self.source)
                         .desired_width(f32::INFINITY)
@@ -142,7 +160,7 @@ impl eframe::App for SpikeApp {
 
         let mut commit = false;
         let mut start_edit: Option<usize> = None;
-        egui::ScrollArea::vertical().show(ui, |ui| {
+        scroll_area().show(ui, |ui| {
             for (i, block) in self.blocks.clone().iter().enumerate() {
                 if self.editing == Some(i) {
                     let out = egui::TextEdit::multiline(&mut self.edit_buf)
