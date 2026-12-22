@@ -39,10 +39,20 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
 
+    // Diagnostic (2026-12-22): eframe 0.38 defaults to the wgpu renderer
+    // (DirectX on Windows); ALTMD_RENDERER=glow switches to the glow/OpenGL
+    // presentation path, to isolate the on-screen flicker that framebuffer
+    // captures cannot see.
+    let use_glow = std::env::var("ALTMD_RENDERER").is_ok_and(|v| v == "glow");
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([920.0, 720.0])
-            .with_title("Alt-md fix3"),
+            .with_title(if use_glow { "Alt-md fix3-glow" } else { "Alt-md fix3" }),
+        renderer: if use_glow {
+            eframe::Renderer::Glow
+        } else {
+            eframe::Renderer::Wgpu
+        },
         ..Default::default()
     };
     eframe::run_native(

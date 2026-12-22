@@ -12,7 +12,7 @@ repository = "https://github.com/fukamin-lab/alt-md"
 # THIRD-PARTY-NOTICES.md and deny.toml.
 
 [dependencies]
-eframe = "0.38"         # MIT OR Apache-2.0 (MIT option elected)
+eframe = { version = "0.38", features = ["glow"] } # MIT OR Apache-2.0 (MIT option elected); glow feature added 2026-12-22 for the flicker diagnostic build. NOTE: eframe 0.38 defaults already include wgpu (and NOT glow), so the app has run on wgpu/DirectX all along; this adds glow/OpenGL as a switchable alternative presentation path
 egui_extras = "0.38"    # MIT OR Apache-2.0 (MIT option elected); TableBuilder for table blocks
 pulldown-cmark = "=0.13.6" # MIT; block index via into_offset_iter(), GFM rendering
 rmcp = { version = "=3.16.0", features = ["server", "macros", "transport-io"] } # Apache-2.0 (approved exception)
