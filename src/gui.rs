@@ -39,20 +39,17 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
 
-    // Diagnostic (2026-12-22): eframe 0.38 defaults to the wgpu renderer
-    // (DirectX on Windows); ALTMD_RENDERER=glow switches to the glow/OpenGL
-    // presentation path, to isolate the on-screen flicker that framebuffer
-    // captures cannot see.
-    let use_glow = std::env::var("ALTMD_RENDERER").is_ok_and(|v| v == "glow");
+    // Renderer is pinned to glow/OpenGL. eframe 0.38 defaults to wgpu
+    // (DirectX on Windows), and on the target machine the wgpu
+    // presentation path flickered visibly whenever the mouse moved over
+    // the window, even though the rendered frames themselves were
+    // provably stable (frame-by-frame capture diff was ~0). The glow
+    // path was verified flicker-free on the real machine on 2026-12-22.
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([920.0, 720.0])
-            .with_title(if use_glow { "Alt-md fix3-glow" } else { "Alt-md fix3" }),
-        renderer: if use_glow {
-            eframe::Renderer::Glow
-        } else {
-            eframe::Renderer::Wgpu
-        },
+            .with_title("Alt-md"),
+        renderer: eframe::Renderer::Glow,
         ..Default::default()
     };
     eframe::run_native(
@@ -165,7 +162,6 @@ impl eframe::App for SpikeApp {
                 self.source_mode = !self.source_mode;
             }
             ui.label(format!("フォント: {}", self.font_status));
-            ui.label("ビルド: fix3");
             if let Some(idx) = self.editing {
                 ui.label(format!("編集中: ブロック {idx}"));
             }
