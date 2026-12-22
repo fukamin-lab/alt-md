@@ -204,8 +204,7 @@ fn same_path(a: &Path, b: &Path) -> bool {
 struct SpikeApp {
     tabs: Vec<DocTab>,
     active: usize,
-    font_status: String,
-    /// Last save result, shown in the toolbar.
+    /// Last save result, shown in the top bar.
     status: String,
     /// Tab waiting on the unsaved-changes confirmation dialog.
     pending_close: Option<usize>,
@@ -216,11 +215,10 @@ impl SpikeApp {
         // Default to a light color scheme (white background, black text).
         // egui's default is dark, which made Markdown text hard to read.
         cc.egui_ctx.set_visuals(egui::Visuals::light());
-        let font_status = install_japanese_font(&cc.egui_ctx);
+        install_japanese_font(&cc.egui_ctx);
         Self {
             tabs: vec![first_tab],
             active: 0,
-            font_status,
             status: String::new(),
             pending_close: None,
         }
@@ -411,9 +409,11 @@ impl eframe::App for SpikeApp {
             );
         }
 
-        // File menu (Notepad-style menu bar): Open / Overwrite save /
-        // Save As live here. Menu clicks only set flags; the dialogs and
-        // saves run after the menu has closed.
+        // Top bar, everything in one row (the user found the stacked
+        // header rows intrusive): File menu, the source-mode toggle
+        // right beside it, the editing indicator, and the save status.
+        // Menu clicks only set flags; the dialogs and saves run after
+        // the menu has closed.
         let mut menu_open = false;
         let mut menu_save = false;
         let mut menu_save_as = false;
@@ -433,6 +433,26 @@ impl eframe::App for SpikeApp {
                     ui.close();
                 }
             });
+            let tab = &mut self.tabs[self.active];
+            let toggle_label = if tab.source_mode {
+                "ブロック表示"
+            } else {
+                "全文ソース"
+            };
+            if ui.button(toggle_label).clicked() {
+                if tab.source_mode {
+                    // Leaving source mode: re-derive the block index.
+                    tab.editing = None;
+                    tab.reparse();
+                }
+                tab.source_mode = !tab.source_mode;
+            }
+            if let Some(idx) = tab.editing {
+                ui.label(format!("編集中: ブロック {idx}"));
+            }
+            if !self.status.is_empty() {
+                ui.label(&self.status);
+            }
         });
         ui.separator();
         if menu_open {
@@ -511,35 +531,6 @@ impl eframe::App for SpikeApp {
                 self.active = idx;
             }
         }
-
-        // Toolbar for the active tab (mode toggle, font name, status).
-        // Save actions live in the File menu above.
-        {
-            let tab = &mut self.tabs[self.active];
-            ui.horizontal(|ui| {
-                let label = if tab.source_mode {
-                    "ブロック表示"
-                } else {
-                    "全文ソース"
-                };
-                if ui.button(label).clicked() {
-                    if tab.source_mode {
-                        // Leaving source mode: re-derive the block index.
-                        tab.editing = None;
-                        tab.reparse();
-                    }
-                    tab.source_mode = !tab.source_mode;
-                }
-                ui.label(format!("フォント: {}", self.font_status));
-                if let Some(idx) = tab.editing {
-                    ui.label(format!("編集中: ブロック {idx}"));
-                }
-                if !self.status.is_empty() {
-                    ui.label(&self.status);
-                }
-            });
-        }
-        ui.separator();
 
         // Unsaved-changes confirmation for a tab close. Rendered here,
         // before the content section, so it also appears in source mode.
@@ -807,9 +798,10 @@ fn plain_text(markdown: &str) -> String {
 /// TTC files: face index 0 is the Japanese face in both Noto Sans CJK and
 /// Yu Gothic collections.
 ///
-/// Returns the font's display name only (no file path): the name is what
-/// the toolbar shows. The resolved path is logged to stderr instead.
-fn install_japanese_font(ctx: &egui::Context) -> String {
+/// Loads the first available Japanese font. The result is not shown in
+/// the UI (the user asked for the font display to be removed entirely);
+/// the resolved name and path go to the startup log only.
+fn install_japanese_font(ctx: &egui::Context) {
     const CANDIDATES: &[(&str, &str)] = &[
         // Linux: Noto Sans CJK / Noto Sans JP / IPA
         ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", "Noto Sans CJK"),
@@ -840,10 +832,10 @@ fn install_japanese_font(ctx: &egui::Context) -> String {
             }
             ctx.set_fonts(fonts);
             eprintln!("[alt-md] font: {name} ({path})");
-            return name.to_string();
+            return;
         }
     }
-    "日本語フォントが見つかりませんでした".to_string()
+    eprintln!("[alt-md] font: no Japanese font found");
 }
 
 #[cfg(test)]
