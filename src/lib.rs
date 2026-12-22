@@ -12,7 +12,10 @@
 //! - `document`: single-file document model used by the MCP server
 //!   (atomic saves, external-modification conflict detection).
 //! - `mcp`: the stdio MCP server (`alt-md --mcp <file>`).
+//! - `assoc`: Windows file-association registration under HKCU
+//!   (`alt-md --register-assoc` / `--unregister-assoc`, design 6-2).
 
+pub mod assoc;
 pub mod block_index;
 pub mod document;
 pub mod gui;
