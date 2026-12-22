@@ -42,7 +42,7 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([920.0, 720.0])
-            .with_title("Alt-md fix2"),
+            .with_title("Alt-md fix3"),
         ..Default::default()
     };
     eframe::run_native(
@@ -131,6 +131,14 @@ impl eframe::App for SpikeApp {
         // the visuals here, where nothing can override them afterwards.
         ctx.set_theme(egui::ThemePreference::Light);
         ctx.set_visuals(egui::Visuals::light());
+        // Paint the window background ourselves. This app renders into the
+        // root Ui without panels, and a bare root Ui paints no background:
+        // the renderer's black clear color showed through (black window,
+        // dark-on-black text) and every hover-triggered repaint flashed
+        // that black, which read as violent flickering. Field-verified on
+        // 2026-12-22 via a screenshot of the deployed fix2 build.
+        let bg = egui::Visuals::light().panel_fill;
+        ui.painter().rect_filled(ui.max_rect(), egui::CornerRadius::ZERO, bg);
 
         ui.horizontal(|ui| {
             let label = if self.source_mode {
@@ -147,7 +155,7 @@ impl eframe::App for SpikeApp {
                 self.source_mode = !self.source_mode;
             }
             ui.label(format!("フォント: {}", self.font_status));
-            ui.label("ビルド: fix2");
+            ui.label("ビルド: fix3");
             if let Some(idx) = self.editing {
                 ui.label(format!("編集中: ブロック {idx}"));
             }
